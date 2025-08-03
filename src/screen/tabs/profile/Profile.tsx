@@ -1,0 +1,117 @@
+import { MaterialIcons } from '@expo/vector-icons';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
+
+import useSupaBaseAuth from '@/hooks/useSupaBase';
+import { supabase } from '@/lib/supabase';
+import Avatar from '@/src/component/Avatar';
+import { useUserStore } from '@/store/UserStore';
+
+const Profile = () => {
+  const [loading, setLoading] = useState(false);
+  const [avatarUrl, setAvatarUrl] = useState('');
+  const [username, setUsername] = useState('');
+
+  const { getUserProfile, signOut } = useSupaBaseAuth();
+  const { session } = useUserStore();
+  const navigation = useNavigation();
+
+  async function handleGetProfile() {
+    setLoading(true);
+    try {
+      const { data, error, status } = await getUserProfile();
+
+      if (error && status !== 406) throw error;
+
+      if (data) {
+        setUsername(data.username || '');
+        setAvatarUrl(data.avatar_url || '');
+      }
+    } catch (error) {
+      console.log('Error fetching profile:', error);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useFocusEffect(
+    useCallback(() => {
+      if (session) {
+        handleGetProfile();
+      }
+    }, [session])
+  );
+
+  useEffect(() => {
+    async function fetchProfiles() {
+      try {
+        const { data, error } = await supabase.from('users').select('*');
+        if (error) console.log('❌ Supabase Error:', error);
+        else console.log('✅ Supabase Data:', data);
+      } catch (err) {
+        console.log('❌ Network Error:', err);
+      }
+    }
+
+    fetchProfiles();
+  }, []);
+
+  async function handleSignOut() {
+    await signOut();
+  }
+
+  return (
+    <View className="flex-1 bg-white">
+      <View>
+        {/* Avatar Section */}
+        <View className="justify-center items-center py-14 bg-[#2ab07c] pb-20">
+          <View className="overflow-hidden border-2 border-white rounded-3xl">
+            <Avatar
+              size={100}
+              url={avatarUrl}
+              onUpload={(filePath: string) => {
+                throw new Error('Function not implemented.');
+              }}
+            />
+          </View>
+          <View className="w-full py-3 items-center">
+            <Text className="text-lg font-bold text-white">{username}</Text>
+          </View>
+        </View>
+
+        {/* Overview Section */}
+        <View
+          className="bg-white px-4 py-6 -mt-11"
+          style={{ borderTopLeftRadius: 30, borderTopRightRadius: 30 }}
+        >
+          <Text className="text-lg font-bold pb-2">Account Overview</Text>
+        </View>
+
+        {/* Menu Items */}
+        {[
+          { label: 'Edit Profile', icon: 'person-4', onPress: () => {}, color: '#2ab07c' },
+          { label: 'Change Password', icon: 'password', onPress: () => {}, color: '#2ab07c' },
+          { label: 'Log Out', icon: 'logout', onPress: handleSignOut, color: '#2ab07c' },
+        ].map(({ label, icon, onPress, color }) => (
+          <View
+            key={label}
+            className="p-2 py-3 bg-gray-100 rounded-xl border-2 border-gray-300 my-3 mx-2"
+          >
+            <Pressable className="flex-row justify-between items-center" onPress={onPress}>
+              <View className="flex-row justify-center items-center space-x-2">
+                <View className="p-1 rounded-lg" style={{ backgroundColor: color }}>
+                  <MaterialIcons name={icon as any} size={24} color="white" />
+                </View>
+                <Text className="text-lg text-gray-600 font-semibold">{label}</Text>
+              </View>
+              <MaterialIcons name="arrow-forward-ios" size={20} color="black" />
+            </Pressable>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+};
+
+export default Profile;
